@@ -113,8 +113,36 @@ func getEnv(name, def string) string {
 	return got
 }
 
+// untrustedGoEnv is the go command environment for grading downloaded
+// modules. Dependencies come only through the public module proxy, never
+// from a host a module's go.mod names; no other toolchain is downloaded; and
+// go.mod is never edited.
+var untrustedGoEnv = map[string]string{
+	"GOPROXY":     "https://proxy.golang.org",
+	"GOTOOLCHAIN": "local",
+	"GOFLAGS":     "-mod=readonly",
+}
+
+// setUntrustedGoEnv applies untrustedGoEnv to this process, and so to the
+// tools it runs, keeping any of the variables the operator already set.
+func setUntrustedGoEnv() error {
+	for name, value := range untrustedGoEnv {
+		if _, set := os.LookupEnv(name); set {
+			log.Printf("Using %s from the environment", name)
+			continue
+		}
+		if err := os.Setenv(name, value); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func main() {
 	flag.Parse()
+	if err := setUntrustedGoEnv(); err != nil {
+		log.Fatal("ERROR: could not set the go environment: ", err)
+	}
 	if err := os.MkdirAll("_repos/src/github.com", 0755); err != nil && !os.IsExist(err) {
 		log.Fatal("ERROR: could not create repos dir: ", err)
 	}

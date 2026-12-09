@@ -23,6 +23,11 @@ All notable changes to this project are documented in this file. The format is b
 - Grading `-d .`, the CLI default, no longer grades files under `vendor`, `testdata`, `Godeps`, or `third_party`.
 - The server grades modules whose zip has no `go.mod` by writing the `go.mod` the module proxy serves.
 
+### Security
+
+- The server runs the go command with `GOPROXY=https://proxy.golang.org`, `GOTOOLCHAIN=local`, and `GOFLAGS=-mod=readonly` unless they are already set. A graded module can no longer make the server fetch a dependency from a host its `go.mod` names, such as an internal address, or download another Go toolchain.
+- A grade with an errored check does not change the high-score list: it is not added, and a listed repo keeps its last fully graded entry. Otherwise a module could skip the type-checking checks by failing to load and rank on the remaining ones, and a transient failure could knock a listed repo off.
+
 ### Removed
 
 - The checked-in `vendor` directory.

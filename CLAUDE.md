@@ -14,7 +14,9 @@ Grading never modifies the graded directory. `GoFiles` decides what is graded; `
 
 Tools marked `typeChecked` run only when `go list -e ./...` loads the packages. Otherwise the check returns an error, and `Run` leaves errored checks out of the average. A missing dependency would otherwise show up as an ordinary `file:line:col:` finding from `go vet` and staticcheck.
 
-The server writes the proxy's `go.mod` into a downloaded module that has none (`download.ensureGoMod`).
+The server writes the proxy's `go.mod` into a downloaded module that has none (`download.ensureGoMod`). `main.setUntrustedGoEnv` sets `GOPROXY` without `direct`, `GOTOOLCHAIN=local`, and `GOFLAGS=-mod=readonly` for the server only: with `direct`, a graded `go.mod` makes the server fetch from any host it names. The CLI keeps the user's environment because it grades their own, possibly private, code.
+
+Errored grades leave the high-score list untouched (`updateHighScores`): not added, and a listed repo keeps its last full grade. Since errored checks leave the average, failing to load would otherwise raise a grade; removing entries on error would let a transient failure delist a repo. Never log the values of `GOPROXY` and similar variables: they can carry credentials.
 
 Tools are declared in the `tool` block of `go.mod`. `make install` runs `go install tool`, which installs into `go env GOBIN` (under mise, the pinned Go's `bin` directory, not `$GOPATH/bin`). Grading runs whatever is first on `PATH`; a stale copy built with an older Go fails with "export data version" errors. `gofmt` and `go vet` come from the Go toolchain.
 

@@ -57,6 +57,12 @@ func updateHighScores(txn *badger.Txn, resp checksResp, repo string) error {
 		// only repos with >= 100 files are considered for the high score list
 		return nil
 	}
+	if resp.DidError {
+		// The grade leaves out checks that could not run, so it must not
+		// rank. A listed repo keeps its last fully graded entry, so a
+		// transient failure cannot knock it off the list.
+		return nil
+	}
 
 	var scoreBytes []byte
 	// start updating high score list

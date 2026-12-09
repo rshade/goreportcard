@@ -27,7 +27,7 @@ The cache is Badger v4. A database written by Badger v2 cannot be opened. Point 
 GRC_DATABASE_PATH=./db make start
 ```
 
-The process listens on `:8000`. Open `http://localhost:8000`.
+The process listens on `:8000`. Open `http://localhost:8000`. The server runs the go command on untrusted modules, so it sets `GOPROXY=https://proxy.golang.org` (no `direct`), `GOTOOLCHAIN=local`, and `GOFLAGS=-mod=readonly` unless those are already set. Run it in a container or another sandbox: grading reads files that `replace` directives in a graded `go.mod` point to.
 
 The Docker image is `golang:1.27.5-alpine`. It listens on port 8000 and stores the database and downloaded modules under `/data`.
 
