@@ -17,6 +17,11 @@ All notable changes to this project are documented in this file. The format is b
 - Install grader binaries, errcheck included, with the Go tool directive (`go install tool`) instead of a vendored copy of each linter.
 - The Docker image builds the server binary and runs it directly. It stores the database and downloaded modules under the `/data` volume, with `GRC_DATABASE_PATH=/data/db`.
 - `check.Run` takes only the directory to grade.
+- The module path is `github.com/rshade/goreportcard`, so the fork installs with `go install github.com/rshade/goreportcard/...`. Code importing `github.com/gojp/goreportcard` must update its imports.
+- `-domain` defaults to empty, which builds badge and report links from the request host instead of goreportcard.com.
+- `-google_analytics_key` defaults to empty, and no analytics script loads without it. It used to report to the original project's property.
+- The report page uses the GA4 tag; the Universal Analytics script it loaded no longer works.
+- Site links to GitHub point to `rshade/goreportcard`.
 
 ### Fixed
 

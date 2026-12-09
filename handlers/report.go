@@ -10,8 +10,19 @@ import (
 	"github.com/dgraph-io/badger/v4"
 )
 
-var domain = flag.String("domain", "goreportcard.com", "Domain used for your goreportcard installation")
-var googleAnalyticsKey = flag.String("google_analytics_key", "G-TFTF5Y92QD", "Google Analytics Account ID (GA4)")
+var domain = flag.String("domain", "", "Public domain of this installation, served over https, for badge and report links. Empty uses the host of each request")
+var googleAnalyticsKey = flag.String("google_analytics_key", "", "Google Analytics Account ID (GA4). Empty disables analytics")
+
+// baseURL is the scheme and host that badge and report links point to.
+func baseURL(r *http.Request) string {
+	if *domain != "" {
+		return "https://" + *domain
+	}
+	if r.TLS != nil {
+		return "https://" + r.Host
+	}
+	return "http://" + r.Host
+}
 
 // ReportHandler handles the report page
 func (gh *GRCHandler) ReportHandler(w http.ResponseWriter, r *http.Request, db *badger.DB, repo string) {
@@ -46,8 +57,8 @@ func (gh *GRCHandler) ReportHandler(w http.ResponseWriter, r *http.Request, db *
 		"repo":                 repo,
 		"response":             string(respBytes),
 		"loading":              needToLoad,
-		"domain":               domain,
-		"google_analytics_key": googleAnalyticsKey,
+		"base_url":             baseURL(r),
+		"google_analytics_key": *googleAnalyticsKey,
 	}); err != nil {
 		log.Println("ERROR:", err)
 	}

@@ -8,16 +8,16 @@
     <link rel="stylesheet" href="/assets/bulma.0.0.23.min.css">
     <link rel="stylesheet" href="/assets/font-awesome/css/font-awesome.min.css">
     <link rel="stylesheet" href="/assets/goreportcard.css">
+    [[ if .google_analytics_key ]]
+    <script async src="https://www.googletagmanager.com/gtag/js?id=[[ .google_analytics_key ]]"></script>
     <script>
-      (function(i,s,o,g,r,a,m){i['GoogleAnalyticsObject']=r;i[r]=i[r]||function(){
-      (i[r].q=i[r].q||[]).push(arguments)},i[r].l=1*new Date();a=s.createElement(o),
-      m=s.getElementsByTagName(o)[0];a.async=1;a.src=g;m.parentNode.insertBefore(a,m)
-      })(window,document,'script','//www.google-analytics.com/analytics.js','ga');
+      window.dataLayer = window.dataLayer || [];
+      function gtag(){dataLayer.push(arguments);}
+      gtag('js', new Date());
 
-      ga('create', '[[ .google_analytics_key ]]', 'auto');
-      ga('send', 'pageview');
-
+      gtag('config', '[[ .google_analytics_key ]]');
     </script>
+    [[ end ]]
 </head>
 <body>
   <div id="notifications">
@@ -49,7 +49,7 @@
             <a href="/high_scores">High Scores</a>
           </span>
           <span class="header-item">
-            <a href="https://github.com/gojp/goreportcard">GitHub</a>
+            <a href="https://github.com/rshade/goreportcard">GitHub</a>
           </span>
           <span class="header-item">
             <a href="/supporters"><b>Supporters</b></a>
@@ -141,7 +141,7 @@
       <div class="column is-one-quarter badge-col">
         <img class="badge" tag="{{repo}}" src="/badge/{{repo}}"/>
         <a class="button is-info is-small tweet-button"
-          href="https://twitter.com/intent/tweet?text={{ repo }} gets {{#if use_an}}an{{else}}a{{/if}} {{ grade_encoded }} on goreportcard.com! #golang">
+          href="https://twitter.com/intent/tweet?text={{ repo }} gets {{#if use_an}}an{{else}}a{{/if}} {{ grade_encoded }} on Go Report Card! #golang">
             <span class="icon is-small">
               <i class="fa fa-twitter"></i>
             </span>
@@ -295,8 +295,8 @@
         });
 
         var badgeData = {
-            url: "https://[[ .domain ]]/report/" + data.repo,
-            image_url: "https://[[ .domain ]]/badge/" + data.repo,
+            url: "[[ .base_url ]]/report/" + data.repo,
+            image_url: "[[ .base_url ]]/badge/" + data.repo,
         }
         var $badgeDropdown = $(templates.badgedropdown(badgeData));
         $badgeDropdown.find("input").on("click", function(){

@@ -71,7 +71,7 @@ func (gh *GRCHandler) HighScoresHandler(w http.ResponseWriter, r *http.Request, 
 	if err := t.ExecuteTemplate(w, "base", map[string]interface{}{
 		"HighScores":           sortedScores,
 		"Count":                humanize.Comma(int64(count)),
-		"google_analytics_key": googleAnalyticsKey,
+		"google_analytics_key": *googleAnalyticsKey,
 	}); err != nil {
 		log.Println("ERROR:", err)
 	}
