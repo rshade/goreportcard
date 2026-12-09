@@ -1,0 +1,4 @@
+# Go pin for local development and CI. Keep it equal to the go line in go.mod.
+# Renovate updates this pin, go.mod, and the Docker image in one pull request.
+[tools]
+go = "1.27.5"

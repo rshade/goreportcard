@@ -1,0 +1,29 @@
+# Go Report Card
+
+Self-hosted report card for Go modules. The public site shut down on July 1, 2026. This tree targets Go 1.27.5.
+
+`mise.toml` pins Go. The `go` line in `go.mod` must stay equal to it. CI installs that pin with `jdx/mise-action` and fails if the two differ. `renovate.json` groups updates to the mise pin, the `go` directive, and `golang` in the Dockerfile. Renovate's built-in mise manager reads `mise.toml`; the `go` directive needs the opt-in `rangeStrategy: bump` rule, because Renovate does not bump it by default.
+
+## Checks
+
+`check.Run` grades a directory. Enabled checks are gofmt, go vet, revive, gocyclo, license, misspell, ineffassign, and staticcheck. errcheck is implemented and left disabled.
+
+Each check describes its program with a `tool` value (`check/tool.go`); `runTool` runs it. Package-wide tools (`go vet`, staticcheck, revive, ineffassign, errcheck) run with `./...` inside the module, which already skips `vendor`, `testdata`, and directories starting with `.` or `_`. gofmt, gocyclo, and misspell receive the file list in chunks of 200.
+
+Grading never modifies the graded directory. `GoFiles` decides what is graded; `summarize` drops findings in any other file, which is how `Godeps`, `third_party`, and generated files are excluded. Do not reintroduce renaming or moving files: it broke `//go:embed testdata/...`, left the user's directories moved after Ctrl-C, and leaked directories on the server.
+
+Tools marked `typeChecked` run only when `go list -e ./...` loads the packages. Otherwise the check returns an error, and `Run` leaves errored checks out of the average. A missing dependency would otherwise show up as an ordinary `file:line:col:` finding from `go vet` and staticcheck.
+
+The server writes the proxy's `go.mod` into a downloaded module that has none (`download.ensureGoMod`).
+
+Tools are declared in the `tool` block of `go.mod`. `make install` runs `go install tool`, which installs into `go env GOBIN` (under mise, the pinned Go's `bin` directory, not `$GOPATH/bin`). Grading runs whatever is first on `PATH`; a stale copy built with an older Go fails with "export data version" errors. `gofmt` and `go vet` come from the Go toolchain.
+
+The check tests run the real tools, so `make install` must come first. `check/testdata/embedmod` and `testrepo@v0.1.0` are modules with their own `go.mod`.
+
+staticcheck runs with `-checks=all,-ST*` so its style checks are not counted twice with revive.
+
+## Runtime
+
+The server listens on `:8000`. `GRC_DATABASE_PATH` is the Badger v4 directory (default `/usr/local/badger`); `tools/db` reads it too, or `-db`. v2 data is not readable. Downloads come from the module proxy and are unzipped under `_repos/src`.
+
+`make lint` is gofmt, `go vet`, staticcheck, and misspell. `make test` is `go test ./...`.

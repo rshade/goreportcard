@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"testing"
 )
 
@@ -50,5 +52,49 @@ func TestLatestVersion(t *testing.T) {
 	want := "v0.1.0"
 	if got != want {
 		t.Errorf("got latest version = %q, want %q", got, want)
+	}
+}
+
+func TestEnsureGoMod(t *testing.T) {
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/github.com/user/module/@v/v0.1.0.mod" {
+			http.NotFound(w, r)
+			return
+		}
+		fmt.Fprint(w, "module github.com/user/module\n")
+	}))
+	defer ts.Close()
+	c := NewProxyClient(ts.URL)
+
+	cases := []struct {
+		name     string
+		existing string
+		want     string
+	}{
+		{"zip without go.mod gets the proxy's", "", "module github.com/user/module\n"},
+		{"zip go.mod is kept", "module github.com/user/module\n\ngo 1.22\n", "module github.com/user/module\n\ngo 1.22\n"},
+	}
+	for _, tt := range cases {
+		t.Run(tt.name, func(t *testing.T) {
+			dir := t.TempDir()
+			path := filepath.Join(dir, "go.mod")
+			if tt.existing != "" {
+				if err := os.WriteFile(path, []byte(tt.existing), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			if err := c.ensureGoMod(dir, "github.com/user/module", "v0.1.0"); err != nil {
+				t.Fatal(err)
+			}
+
+			got, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if string(got) != tt.want {
+				t.Errorf("go.mod = %q, want %q", got, tt.want)
+			}
+		})
 	}
 }

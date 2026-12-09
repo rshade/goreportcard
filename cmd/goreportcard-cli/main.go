@@ -34,7 +34,7 @@ func dotPrintf(fullLen int, lfStr, rtFmtStr string, args ...interface{}) {
 func main() {
 	flag.Parse()
 
-	result, err := check.Run(*dir, true)
+	result, err := check.Run(*dir)
 	if err != nil {
 		log.Fatalf("Fatal error checking %s: %s", *dir, err.Error())
 	}
@@ -50,6 +50,13 @@ func main() {
 	dotPrintf(24, "Issues", "%d", result.Issues)
 
 	for _, c := range result.Checks {
+		if c.Error != "" {
+			dotPrintf(24, c.Name, "error")
+			if *verbose {
+				fmt.Printf("\t%s\n", c.Error)
+			}
+			continue
+		}
 		dotPrintf(24, c.Name, "%d%%", int64(c.Percentage*100))
 		if *verbose && len(c.FileSummaries) > 0 {
 			for _, f := range c.FileSummaries {
@@ -61,7 +68,9 @@ func main() {
 		}
 	}
 
-	if result.Average*100 < *th {
+	// Errored checks are left out of the average, so a threshold also
+	// requires that every check ran.
+	if *th > 0 && (result.DidError || result.Average*100 < *th) {
 		os.Exit(1)
 	}
 }

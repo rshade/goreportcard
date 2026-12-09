@@ -18,8 +18,21 @@ func (g GoFmt) Weight() float64 {
 
 // Percentage returns the percentage of .go files that pass gofmt
 func (g GoFmt) Percentage() (float64, []FileSummary, error) {
-	return GoTool(g.Dir, g.Filenames, []string{"gometalinter", "--deadline=180s", "--disable-all", "--enable=gofmt"})
-	// return GoFmtNative(g.Dir, g.Filenames)
+	return runTool(g.Dir, g.Filenames, tool{
+		name:    "gofmt",
+		command: []string{"gofmt", "-s", "-l"},
+		perFile: true,
+		parse:   gofmtFinding,
+	})
+}
+
+// gofmtFinding reads gofmt -l output, which names each unformatted file on a
+// line of its own. Syntax errors already have the "file:line:col:" form.
+func gofmtFinding(line string) (string, bool) {
+	if issueLine.MatchString(line) {
+		return line, true
+	}
+	return line + ":1:1: file is not gofmted with -s", true
 }
 
 // Description returns the description of gofmt

@@ -1,127 +1,77 @@
-### :sunrise: Sunset Notice: Thank you for an incredible 10+ years
-
-To the Go community,
-
-After more than a decade of serving the ecosystem, the time has come to sunset **Go Report Card**. Following the loss of our primary infrastructure sponsor, maintaining the web app is no longer sustainable.
-
-**What happens next:**
-
-**The Web App:** The live site will remain active until **July 1st, 2026**, after which the servers will be shut down.
-
-**The Code:** The repository will remain on GitHub but will be archived as read-only.
-
-Thank you to everyone who submitted a PR, reported a bug, used the tool, or supported us financially over the last decade.
-
-With gratitude,
-
-**The Go Report Card Team**
-
-[![Go Report Card](https://goreportcard.com/badge/gojp/goreportcard)](https://goreportcard.com/report/gojp/goreportcard) [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://github.com/gojp/goreportcard/blob/master/LICENSE)
-
 # Go Report Card
 
-A web application that generates a report on the quality of an open source Go project. It uses several measures, including `gofmt`, `go vet`, `go lint` and `gocyclo`. To get a report on your own project, try [goreportcard.com](https://goreportcard.com).
+[![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://github.com/rshade/goreportcard/blob/main/LICENSE)
 
-### Sponsors
+A web application that generates a report on the quality of an open source Go project. It grades a module with `gofmt`, `go vet`, [revive](https://github.com/mgechev/revive), [gocyclo](https://github.com/fzipp/gocyclo), [staticcheck](https://staticcheck.io), [ineffassign](https://github.com/gordonklaus/ineffassign), [misspell](https://github.com/client9/misspell), and a license-file check.
 
-Support us over on [Patreon](https://www.patreon.com/goreportcard)!
+The hosted site at goreportcard.com shut down on July 1, 2026. This tree runs on Go 1.27.5 for anyone who wants to grade repositories locally or self-host the service.
 
-<a href="https://www.dotcom-monitor.com/sponsoring-open-source-projects/"><img src="https://goreportcard.com/assets/dotcom-monitor-logo-brightGB.svg" width="50%" height="50%"></a>
+## Origin
 
-<a href="https://www.bairesdev.com/sponsoring-open-source-projects/"><img src="https://goreportcard.com/assets/bairesdev.png" width="50%" height="50%"></a>
+This is a fork of [gojp/goreportcard](https://github.com/gojp/goreportcard), created by Herman Schaaf and Shawn Smith. The original project's sponsors and supporters are listed in its README.
 
-<a href="https://www.digitalocean.com?utm_medium=opensource&utm_source=goreportcard"><img src="https://goreportcard.com/assets/digitalocean.svg" width="50%" height="50%"></a>
+## Installation
 
-- [Cody Wood](https://www.linkedin.com/in/sprkyco/)
-- Pascal Wenger
-- Jonas Kwiedor
-- [PhotoPrism](https://photoprism.app)
-- Kia Farhang
-- [Patrick DeVivo](https://twitter.com/patrickdevivo) ([MergeStat](https://github.com/mergestat/mergestat))
-- [Alexis Geoffrey](https://github.com/alexisgeoffrey)
+Go is pinned in `mise.toml`. That pin matches the `go` line in `go.mod`. `make install` installs the grader tools with `go install tool`, into `go env GOBIN`, or `$(go env GOPATH)/bin` when `GOBIN` is unset. Under mise, `GOBIN` is the `bin` directory of the pinned Go. That directory must come first on `PATH`, because grading runs whichever `staticcheck`, `revive`, and so on it finds there. A copy built with an older Go cannot read code that needs a newer one. `gofmt` and `go vet` come with the Go toolchain.
 
-### Installation
-
-```
-git clone https://github.com/gojp/goreportcard.git
+```bash
+git clone https://github.com/rshade/goreportcard.git
 cd goreportcard
+mise install
 make install
 ```
 
-Now run:
+The cache is Badger v4. A database written by Badger v2 cannot be opened. Point `GRC_DATABASE_PATH` at an empty directory.
 
-```
+```bash
 GRC_DATABASE_PATH=./db make start
 ```
 
-and you should see
+The process listens on `:8000`. Open `http://localhost:8000`.
 
-```
-Running on :8000...
-```
+The Docker image is `golang:1.27.5-alpine`. It listens on port 8000 and stores the database and downloaded modules under `/data`.
 
-Navigate to `localhost:8000` and you should see the Go Report Card front page.
-
-### Command Line Interface
+## Command Line Interface
 
 There is also a CLI available for grading applications on your local machine.
 
 Example usage:
-```
-git clone https://github.com/gojp/goreportcard.git
-cd goreportcard
+
+```bash
 make install
 go install ./cmd/goreportcard-cli
 goreportcard-cli
 ```
 
-```
-Grade .......... A+  99.9%
-Files ................ 362
-Issues ................. 2
+```text
+Grade ........... A+ 97.0%
+Files ................. 39
+Issues ................ 13
 gofmt ............... 100%
-go_vet ............... 99%
-gocyclo .............. 99%
-golint .............. 100%
+go_vet .............. 100%
+staticcheck ......... 100%
+gocyclo ............. 100%
 ineffassign ......... 100%
+revive ............... 66%
 license ............. 100%
 misspell ............ 100%
 ```
 
-Verbose output:
+`goreportcard-cli -v` prints each finding under its check. `-d` sets the module directory. `-j` prints JSON. `-t 90` exits with status 1 when the grade is below 90 or any check could not run.
 
-```
-goreportcard-cli -v
-```
+Grading never modifies the directory. It grades the `.go` files outside `vendor`, `testdata`, `Godeps`, `third_party`, and directories whose names begin with `.` or `_`, and it leaves out generated files. Findings that tools report in those files are dropped.
 
-```
-Grade .......... A+  99.9%
-Files ................ 362
-Issues ................. 2
-gofmt ............... 100%
-go_vet ............... 99%
-go_vet  vendor/github.com/prometheus/client_golang/prometheus/desc.go:25
-        error: cannot find package "github.com/prometheus/client_model/go" in any of: (vet)
+`go vet`, staticcheck, and ineffassign need the module's packages to load. When they do not, for example without a `go.mod` or with a dependency that cannot be downloaded, those checks print `error` and are left out of the grade.
 
-gocyclo .............. 99%
-gocyclo download/download.go:22
-        warning: cyclomatic complexity 17 of function download() is high (> 15) (gocyclo)
+## Contributing
 
-golint .............. 100%
-ineffassign ......... 100%
-license ............. 100%
-misspell ............ 100%
-```
+Go Report Card is an open source project run by volunteers, and contributions are welcome! Check out the [Issues](https://github.com/rshade/goreportcard/issues) page to see if your idea has already been mentioned. Feel free to raise an issue or submit a pull request.
 
-### Contributing
-
-Go Report Card is an open source project run by volunteers, and contributions are welcome! Check out the [Issues](https://github.com/gojp/goreportcard/issues) page to see if your idea has already been mentioned. Feel free to raise an issue or submit a pull request.
-
-### Academic Citation
+## Academic Citation
 
 If you use Go Report Card for academic purposes, please use the following citation:
 
-```
+```text
 @Misc{schaaf-smith-goreportcard,
     author = {Schaaf, Herman and Smith, Shawn},
     title  = {Go Report Card: A report card for your Go application},
@@ -131,6 +81,6 @@ If you use Go Report Card for academic purposes, please use the following citati
 }
 ```
 
-### License
+## License
 
 The code is licensed under the permissive Apache v2.0 license. [Read this](https://tldrlegal.com/license/apache-license-2.0-(apache-2.0)) for a summary.

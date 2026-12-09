@@ -16,9 +16,14 @@ func (g Misspell) Weight() float64 {
 	return 0.0
 }
 
-// Percentage returns the percentage of .go files that pass gofmt
+// Percentage returns the percentage of .go files that pass misspell
 func (g Misspell) Percentage() (float64, []FileSummary, error) {
-	return GoTool(g.Dir, g.Filenames, []string{"gometalinter", "--deadline=180s", "--disable-all", "--enable=misspell"})
+	return runTool(g.Dir, g.Filenames, tool{
+		name:     "misspell",
+		command:  []string{"misspell"},
+		perFile:  true,
+		maxFiles: 300,
+	})
 }
 
 // Description returns the description of Misspell

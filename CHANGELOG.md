@@ -1,0 +1,29 @@
+# Changelog
+
+All notable changes to this project are documented in this file. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+
+## [Unreleased]
+
+### Changed
+
+- Require Go 1.27.5. `mise.toml` is the pin for local development and CI. The Docker image is `golang:1.27.5-alpine`. Renovate keeps those three on one pull request.
+- Grade modules with `gofmt`, `go vet`, revive, gocyclo, staticcheck, ineffassign, and misspell directly. gometalinter and the archived golint are no longer used.
+- staticcheck now counts toward the grade, with weight 0.15. It runs without its style checks, which revive covers. Grades can drop for code it flags.
+- A check whose tool cannot load the module's packages, for example without a `go.mod` or with a dependency that cannot be downloaded, reports an error and is left out of the grade instead of scoring 0%. The CLI prints `error` for it, and `-t` fails when any check errored. The badge already shows `error` for such a module.
+- Grading no longer modifies the graded directory. Generated files are not renamed; findings in files that are not graded are dropped instead.
+- Directories whose names begin with `.` or `_` are not graded, matching the go command.
+- Store cached reports in Badger v4. A Badger v2 directory cannot be opened; start with an empty `GRC_DATABASE_PATH`.
+- `tools/db` opens the database at `GRC_DATABASE_PATH`, or the path given with `-db`, instead of always `/usr/local/badger`.
+- Install grader binaries, errcheck included, with the Go tool directive (`go install tool`) instead of a vendored copy of each linter.
+- The Docker image builds the server binary and runs it directly. It stores the database and downloaded modules under the `/data` volume, with `GRC_DATABASE_PATH=/data/db`.
+- `check.Run` takes only the directory to grade.
+
+### Fixed
+
+- Grading `-d .`, the CLI default, no longer grades files under `vendor`, `testdata`, `Godeps`, or `third_party`.
+- The server grades modules whose zip has no `go.mod` by writing the `go.mod` the module proxy serves.
+
+### Removed
+
+- The checked-in `vendor` directory.
+- `check.GoTool`, `check.RenameFiles`, and `check.RevertFiles`.

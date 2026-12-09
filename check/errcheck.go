@@ -16,12 +16,16 @@ func (c ErrCheck) Weight() float64 {
 	return .15
 }
 
-// Percentage returns the percentage of .go files that pass gofmt
+// Percentage returns the percentage of .go files that pass errcheck
 func (c ErrCheck) Percentage() (float64, []FileSummary, error) {
-	return GoTool(c.Dir, c.Filenames, []string{"gometalinter", "--deadline=180s", "--disable-all", "--linter='errch:errcheck {path}:PATH:LINE:MESSAGE'", "--enable=errch"})
+	return runTool(c.Dir, c.Filenames, tool{
+		name:        "errcheck",
+		command:     []string{"errcheck"},
+		typeChecked: true,
+	})
 }
 
-// Description returns the description of gofmt
+// Description returns the description of errcheck
 func (c ErrCheck) Description() string {
 	return `<a href="https://github.com/kisielk/errcheck">errcheck</a> finds unchecked errors in go programs`
 }

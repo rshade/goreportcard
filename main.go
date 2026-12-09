@@ -11,7 +11,7 @@ import (
 	"regexp"
 	"time"
 
-	"github.com/dgraph-io/badger/v2"
+	"github.com/dgraph-io/badger/v4"
 	"github.com/gojp/goreportcard/handlers"
 
 	"github.com/prometheus/client_golang/prometheus"
@@ -119,7 +119,8 @@ func main() {
 		log.Fatal("ERROR: could not create repos dir: ", err)
 	}
 
-	db, err := badger.Open(badger.DefaultOptions(*databasePath).WithTruncate(true))
+	// Badger v4 truncates a torn value log on open. There is no WithTruncate option.
+	db, err := badger.Open(badger.DefaultOptions(*databasePath))
 	if err != nil {
 		log.Fatal("ERROR: could not open badger db: ", err)
 	}

@@ -1,5 +1,7 @@
 package check
 
+import "strings"
+
 // GoVet is the check for the go vet command
 type GoVet struct {
 	Dir       string
@@ -18,10 +20,20 @@ func (g GoVet) Weight() float64 {
 
 // Percentage returns the percentage of .go files that pass go vet
 func (g GoVet) Percentage() (float64, []FileSummary, error) {
-	return GoTool(g.Dir, g.Filenames, []string{"gometalinter", "--deadline=180s", "--disable-all", "--enable=vet"})
+	return runTool(g.Dir, g.Filenames, tool{
+		name:        "go vet",
+		command:     []string{"go", "vet"},
+		typeChecked: true,
+		parse:       vetFinding,
+	})
 }
 
-// Description returns the description of go lint
+// vetFinding reads go vet output. Type errors carry a "vet: " prefix.
+func vetFinding(line string) (string, bool) {
+	return issueFinding(strings.TrimPrefix(line, "vet: "))
+}
+
+// Description returns the description of go vet
 func (g GoVet) Description() string {
 	return `<code>go vet</code> examines Go source code and reports suspicious constructs, such as Printf calls whose arguments do not align with the format string.`
 }

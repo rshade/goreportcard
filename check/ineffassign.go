@@ -16,9 +16,14 @@ func (g IneffAssign) Weight() float64 {
 	return 0.10
 }
 
-// Percentage returns the percentage of .go files that pass gofmt
+// Percentage returns the percentage of .go files that pass ineffassign
 func (g IneffAssign) Percentage() (float64, []FileSummary, error) {
-	return GoTool(g.Dir, g.Filenames, []string{"gometalinter", "--deadline=180s", "--disable-all", "--enable=ineffassign"})
+	return runTool(g.Dir, g.Filenames, tool{
+		name:        "ineffassign",
+		command:     []string{"ineffassign"},
+		typeChecked: true,
+		maxFiles:    100,
+	})
 }
 
 // Description returns the description of IneffAssign

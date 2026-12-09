@@ -3,21 +3,31 @@ package main
 import (
 	"flag"
 	"log"
+	"os"
 	"strings"
 
-	"github.com/dgraph-io/badger/v2"
+	"github.com/dgraph-io/badger/v4"
 )
 
 var (
 	deleteRepoName       = flag.String("deleterepo", "", "repo to delete from badger cache")
 	removeDuplicatesFlag = flag.Bool("removeduplicates", false, "remove non-lowercase duplicates from badger cache")
 	dryRun               = flag.Bool("dryrun", false, "dry run mode")
+	databasePath         = flag.String("db", databasePathDefault(), "path to local badger database")
 )
+
+// databasePathDefault matches the server: GRC_DATABASE_PATH, else /usr/local/badger.
+func databasePathDefault() string {
+	if p := os.Getenv("GRC_DATABASE_PATH"); p != "" {
+		return p
+	}
+	return "/usr/local/badger"
+}
 
 func main() {
 	flag.Parse()
 
-	db, err := badger.Open(badger.DefaultOptions("/usr/local/badger").WithTruncate(true))
+	db, err := badger.Open(badger.DefaultOptions(*databasePath))
 	if err != nil {
 		log.Fatal("ERROR: could not open badger db: ", err)
 	}

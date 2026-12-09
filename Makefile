@@ -12,19 +12,18 @@ fmt:
 	./scripts/gofmt.sh
 
 vet:
-	go vet ./check ./cmd/... ./download ./handlers ./tools/...
-	go vet ./main.go
+	go vet ./...
 
 staticcheck:
-	@[ -x "$(shell which staticcheck)" ] || go install honnef.co/go/tools/cmd/staticcheck@master
+	@command -v staticcheck >/dev/null || go install tool
 	staticcheck ./...
 
 test:
-	 go test -cover ./...
+	go test -cover ./...
 
 start:
-	 go run main.go
+	go run .
 
 misspell:
-	@[ -x "$(shell which misspell)" ] || go install ./vendor/github.com/client9/misspell/cmd/misspell
-	find . -name '*.go' -not -path './vendor/*' -not -path './_repos/*' -not -path './download/test_downloads/*' -not -path './check/testdata/*' | xargs misspell -error
+	@command -v misspell >/dev/null || go install tool
+	find . -name '*.go' -not -path './_repos/*' -not -path './download/test_downloads/*' -not -path './check/testdata/*' -print0 | xargs -0 misspell -error
