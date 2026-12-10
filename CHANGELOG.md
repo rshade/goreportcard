@@ -25,7 +25,7 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Security
 
-- The server runs the go command with `GOPROXY=https://proxy.golang.org`, `GOTOOLCHAIN=local`, and `GOFLAGS=-mod=readonly` unless they are already set. A graded module can no longer make the server fetch a dependency from a host its `go.mod` names, such as an internal address, or download another Go toolchain.
+- The server runs the go command with `GOPROXY=https://proxy.golang.org`, `GONOPROXY=none`, `GOENV=off`, `GOTOOLCHAIN=local`, `GOFLAGS=-mod=readonly`, and `CGO_ENABLED=0` unless they are already set to a non-empty value. A graded module can no longer make the server fetch a dependency from a host its `go.mod` names, such as an internal address or one matching `GOPRIVATE` in the operator's `go env -w` settings, download another Go toolchain, or run the C compiler.
 - A grade with an errored check does not change the high-score list: it is not added, and a listed repo keeps its last fully graded entry. Otherwise a module could skip the type-checking checks by failing to load and rank on the remaining ones, and a transient failure could knock a listed repo off.
 
 ### Removed

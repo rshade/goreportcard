@@ -27,7 +27,7 @@ The cache is Badger v4. A database written by Badger v2 cannot be opened. Point 
 GRC_DATABASE_PATH=./db make start
 ```
 
-The process listens on `:8000`. Open `http://localhost:8000`. The server runs the go command on untrusted modules, so it sets `GOPROXY=https://proxy.golang.org` (no `direct`), `GOTOOLCHAIN=local`, and `GOFLAGS=-mod=readonly` unless those are already set. Run it in a container or another sandbox: grading reads files that `replace` directives in a graded `go.mod` point to.
+The process listens on `:8000`. Open `http://localhost:8000`. The server runs the go command on untrusted modules, so it sets `GOPROXY=https://proxy.golang.org` (no `direct`), `GONOPROXY=none`, `GOENV=off` (the `go env -w` settings file is not read), `GOTOOLCHAIN=local`, `GOFLAGS=-mod=readonly`, and `CGO_ENABLED=0` unless those are already set. An operator-set `GOFLAGS` replaces `-mod=readonly`. Run it in a container or another sandbox: grading reads files that `replace` directives in a graded `go.mod` point to.
 
 The Docker image is `golang:1.27.5-alpine`. It listens on port 8000 and stores the database and downloaded modules under `/data`.
 
@@ -61,7 +61,7 @@ misspell ............ 100%
 
 Grading never modifies the directory. It grades the `.go` files outside `vendor`, `testdata`, `Godeps`, `third_party`, and directories whose names begin with `.` or `_`, and it leaves out generated files. Findings that tools report in those files are dropped.
 
-`go vet`, staticcheck, and ineffassign need every package under the module to load and compile, including `third_party` code and generated files. When one does not, for example without a `go.mod`, with a dependency that cannot be downloaded, or with a type error, those checks print `error` and are left out of the grade. A cgo package without a pure Go fallback does not compile without a C compiler, which the Docker image does not have.
+`go vet`, staticcheck, and ineffassign need every package under the module to load and compile, including `third_party` code and generated files. When one does not, for example without a `go.mod`, with a dependency that cannot be downloaded, or with a type error, those checks print `error` and are left out of the grade. The server sets `CGO_ENABLED=0`, so there a cgo package without a pure Go fallback does not compile.
 
 ## Contributing
 

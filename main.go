@@ -115,19 +115,24 @@ func getEnv(name, def string) string {
 
 // untrustedGoEnv is the go command environment for grading downloaded
 // modules. Dependencies come only through the public module proxy, never
-// from a host a module's go.mod names; no other toolchain is downloaded; and
-// go.mod is never edited.
+// from a host a module's go.mod names, even one matching GOPRIVATE; the
+// settings file of `go env -w` is not read; no other toolchain is
+// downloaded; go.mod is never edited; and no C compiler runs on the code.
 var untrustedGoEnv = map[string]string{
 	"GOPROXY":     "https://proxy.golang.org",
+	"GONOPROXY":   "none",
+	"GOENV":       "off",
 	"GOTOOLCHAIN": "local",
 	"GOFLAGS":     "-mod=readonly",
+	"CGO_ENABLED": "0",
 }
 
 // setUntrustedGoEnv applies untrustedGoEnv to this process, and so to the
-// tools it runs, keeping any of the variables the operator already set.
+// tools it runs, keeping any of the variables the operator already set. An
+// empty value counts as unset, as it does for the go command.
 func setUntrustedGoEnv() error {
 	for name, value := range untrustedGoEnv {
-		if _, set := os.LookupEnv(name); set {
+		if os.Getenv(name) != "" {
 			log.Printf("Using %s from the environment", name)
 			continue
 		}
