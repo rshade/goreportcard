@@ -48,15 +48,15 @@ goreportcard-cli
 The CLI also installs by module path, `go install github.com/rshade/goreportcard/cmd/goreportcard-cli@latest`. The grader tools still come from `make install` in a clone.
 
 ```text
-Grade ........... A+ 97.0%
-Files ................. 39
-Issues ................ 13
+Grade ........... A+ 97.7%
+Files ................. 43
+Issues ................ 11
 gofmt ............... 100%
 go_vet .............. 100%
 staticcheck ......... 100%
 gocyclo ............. 100%
 ineffassign ......... 100%
-revive ............... 66%
+revive ............... 74%
 license ............. 100%
 misspell ............ 100%
 ```
