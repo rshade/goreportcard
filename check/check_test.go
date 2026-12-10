@@ -167,6 +167,26 @@ func TestIneffAssignFromRelativeDir(t *testing.T) {
 	}
 }
 
+// TestReviveIgnoresModuleConfig checks that a revive.toml in the graded
+// module cannot switch revive's rules off.
+func TestReviveIgnoresModuleConfig(t *testing.T) {
+	dir := t.TempDir()
+	writeFiles(t, dir, map[string]string{
+		"go.mod":      "module example.com/m\n\ngo 1.22\n",
+		"m.go":        "package m\n\nfunc Exported() {}\n",
+		"revive.toml": "[rule.exported]\nDisabled = true\n",
+	})
+	t.Chdir(dir)
+
+	pct, failed, err := Revive{Dir: ".", Filenames: []string{"m.go"}}.Percentage()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if pct == 1 || len(failed) != 1 {
+		t.Errorf("revive = %v%% with findings %+v, want findings in m.go", pct*100, failed)
+	}
+}
+
 func writeFiles(t *testing.T, dir string, files map[string]string) {
 	t.Helper()
 	for name, body := range files {

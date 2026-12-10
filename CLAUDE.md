@@ -22,7 +22,7 @@ Tools are declared in the `tool` block of `go.mod`. `make install` runs `go inst
 
 The check tests run the real tools, so `make install` must come first. `check/testdata/embedmod` and `testrepo@v0.1.0` are modules with their own `go.mod`.
 
-staticcheck runs with `-checks=all,-ST*` so its style checks are not counted twice with revive.
+staticcheck runs with `-checks=all,-ST*` so its style checks are not counted twice with revive. revive always gets `-config` with its own defaults (`reviveConfig`): without it, revive reads `revive.toml` from its working directory, the graded module, which could switch every rule off. staticcheck ignores a module's `staticcheck.conf` checks because `-checks` overrides them.
 
 ## Runtime
 
