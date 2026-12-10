@@ -80,6 +80,18 @@ type checksResp struct {
 	DidError             bool          `json:"did_error"`
 }
 
+// isCached reports whether repo has a cached grade.
+func isCached(db *badger.DB, repo string) bool {
+	err := db.View(func(txn *badger.Txn) error {
+		_, err := txn.Get([]byte(RepoPrefix + repo))
+		return err
+	})
+	if err != nil && err != badger.ErrKeyNotFound {
+		log.Println("ERROR getting repo badger:", err)
+	}
+	return err == nil
+}
+
 func newChecksResp(db *badger.DB, repo string, forceRefresh bool) (checksResp, error) {
 	if err := download.CheckModulePath(repo); err != nil {
 		return checksResp{}, err
@@ -136,28 +148,7 @@ func newChecksResp(db *badger.DB, repo string, forceRefresh bool) (checksResp, e
 	}
 
 	// is this a new repo? if so, increase the count in the high scores bucket later
-	isNewRepo := false
-	var oldRepoBytes []byte
-	err = db.View(func(txn *badger.Txn) error {
-		item, err := txn.Get([]byte(RepoPrefix + repo))
-		if err != nil {
-			return err
-		}
-
-		err = item.Value(func(val []byte) error {
-			oldRepoBytes = val
-
-			return nil
-		})
-
-		return err
-	})
-
-	if err != nil && err != badger.ErrKeyNotFound {
-		log.Println("ERROR getting repo badger:", err)
-	}
-
-	isNewRepo = oldRepoBytes == nil
+	isNewRepo := !isCached(db, repo)
 
 	// if this is a new repo, or the user force-refreshed, update the cache
 	if isNewRepo || forceRefresh {
