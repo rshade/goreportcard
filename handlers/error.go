@@ -15,7 +15,8 @@ func (gh *GRCHandler) errorHandler(w http.ResponseWriter, r *http.Request, statu
 			return
 		}
 
-		if err := t.ExecuteTemplate(w, "base", nil); err != nil {
+		data := map[string]interface{}{"google_analytics_key": *googleAnalyticsKey}
+		if err := t.ExecuteTemplate(w, "base", data); err != nil {
 			log.Println("ERROR:", err)
 		}
 	}
