@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -96,5 +97,28 @@ func TestEnsureGoMod(t *testing.T) {
 				t.Errorf("go.mod = %q, want %q", got, tt.want)
 			}
 		})
+	}
+}
+
+// TestProxyDownloadRejectsInvalidVersions checks that a version from the
+// proxy cannot climb out of the repos directory, and that nothing is
+// downloaded for it.
+func TestProxyDownloadRejectsInvalidVersions(t *testing.T) {
+	var zipRequested bool
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, ".zip") {
+			zipRequested = true
+		}
+		fmt.Fprint(w, `{"Version":"v1.0.0/../../../tmp/pwn"}`)
+	}))
+	defer ts.Close()
+
+	c := NewProxyClient(ts.URL)
+	_, err := c.ProxyDownload("example.com/m")
+	if err == nil {
+		t.Fatal("ProxyDownload accepted an invalid version")
+	}
+	if zipRequested {
+		t.Error("ProxyDownload requested the zip for an invalid version")
 	}
 }

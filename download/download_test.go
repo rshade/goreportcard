@@ -40,6 +40,9 @@ func TestCheckModulePath(t *testing.T) {
 		{"../rsc.io/quote", false},
 		{"/etc/passwd", false},
 		{"github.com/foo/bar/", false},
+		// Valid for the go command, but rejected so that the check stays a
+		// plain ".." test. Such paths do not occur in practice.
+		{"x..y/z", false},
 		{"", false},
 	}
 	for _, tt := range cases {
