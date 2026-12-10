@@ -61,7 +61,7 @@ misspell ............ 100%
 
 Grading never modifies the directory. It grades the `.go` files outside `vendor`, `testdata`, `Godeps`, `third_party`, and directories whose names begin with `.` or `_`, and it leaves out generated files. Findings that tools report in those files are dropped.
 
-`go vet`, staticcheck, and ineffassign need the module's packages to load. When they do not, for example without a `go.mod` or with a dependency that cannot be downloaded, those checks print `error` and are left out of the grade.
+`go vet`, staticcheck, and ineffassign need every package under the module to load and compile, including `third_party` code and generated files. When one does not, for example without a `go.mod`, with a dependency that cannot be downloaded, or with a type error, those checks print `error` and are left out of the grade. A cgo package without a pure Go fallback does not compile without a C compiler, which the Docker image does not have.
 
 ## Contributing
 

@@ -9,7 +9,7 @@ All notable changes to this project are documented in this file. The format is b
 - Require Go 1.27.5. `mise.toml` is the pin for local development and CI. The Docker image is `golang:1.27.5-alpine`. Renovate keeps those three on one pull request.
 - Grade modules with `gofmt`, `go vet`, revive, gocyclo, staticcheck, ineffassign, and misspell directly. gometalinter and the archived golint are no longer used.
 - staticcheck now counts toward the grade, with weight 0.15. It runs without its style checks, which revive covers. Grades can drop for code it flags.
-- A check whose tool cannot load the module's packages, for example without a `go.mod` or with a dependency that cannot be downloaded, reports an error and is left out of the grade instead of scoring 0%. The CLI prints `error` for it, and `-t` fails when any check errored. The badge already shows `error` for such a module.
+- A check whose tool cannot load and compile the module's packages, for example without a `go.mod`, with a dependency that cannot be downloaded, or with a type error in any package, reports an error and is left out of the grade instead of scoring 0%. The CLI prints `error` for it, and `-t` fails when any check errored. The badge already shows `error` for such a module.
 - Grading no longer modifies the graded directory. Generated files are not renamed; findings in files that are not graded are dropped instead.
 - Directories whose names begin with `.` or `_` are not graded, matching the go command.
 - Store cached reports in Badger v4. A Badger v2 directory cannot be opened; start with an empty `GRC_DATABASE_PATH`.

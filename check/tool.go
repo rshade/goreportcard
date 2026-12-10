@@ -164,16 +164,23 @@ func realPath(p string) string {
 	return abs
 }
 
-// loadPackages reports why the packages under dir cannot be loaded, such as
-// a missing go.mod, a dependency of the code or its tests that cannot be
-// downloaded, or a missing //go:embed file. Type errors in the code itself
-// are not load errors.
+// loadPackages reports why the packages under dir cannot be type-checked: a
+// missing go.mod, a dependency of the code or its tests that cannot be
+// downloaded, a missing //go:embed file, or a type error in any file,
+// graded or not. -export compiles the packages, which surfaces type errors.
+//
+// Every package under ./... counts, not only those holding graded files:
+// go vet stops at any package that fails to load and reports nothing else,
+// and a type-checking tool prints only the type error for a package that
+// does not compile. Both are dropped when the file is not graded, so a broken
+// third_party package or generated file would otherwise pass the checks
+// without analysis.
 func loadPackages(dir string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), toolTimeout)
 	defer cancel()
 
 	const format = `{{with .Error}}{{.}}{{"\n"}}{{end}}{{range .DepsErrors}}{{.}}{{"\n"}}{{end}}`
-	cmd := exec.CommandContext(ctx, "go", "list", "-e", "-test", "-f", format, "./...")
+	cmd := exec.CommandContext(ctx, "go", "list", "-e", "-test", "-export", "-f", format, "./...")
 	cmd.Dir = dir
 	out, err := cmd.Output()
 	if err != nil {
