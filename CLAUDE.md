@@ -29,3 +29,15 @@ staticcheck runs with `-checks=all,-ST*` so its style checks are not counted twi
 The server listens on `:8000`. `GRC_DATABASE_PATH` is the Badger v4 directory (default `/usr/local/badger`); `tools/db` reads it too, or `-db`. v2 data is not readable. Downloads come from the module proxy and are unzipped under `_repos/src`.
 
 `make lint` is gofmt, `go vet`, staticcheck, and misspell. `make test` is `go test ./...`.
+
+## Known gaps
+
+Not fixed yet; check before relying on the behavior.
+
+- Files in a nested module (a directory with its own `go.mod`) are graded, but the package-wide tools run on `./...` from the root, which stops at nested modules, so `go vet`, staticcheck, and ineffassign never analyse them and they pass. Fixing it means running those tools once per module.
+- ineffassign is skipped on modules with more than 100 graded files and scores 100%, the same size at which the high-score list starts.
+- A timed-out tool's own process is killed, but the processes it started keep running; `WaitDelay` only stops the grade from waiting for them. Killing the process group needs per-platform code.
+- `handlers/checks.go` registers the cleanup of the extracted module after the `check.Run` error return, so a failed grade leaves its files in `_repos/src`.
+- `/checks` does not normalize `repo`. When `ModuleName` fails, a `../` variant of a path gets its own cache key and high-score entry.
+- Templates use `text/template`, which escapes nothing. The request `Host` reaches `report.html` only after `net/http` rejects hosts containing `"` or `<`, and only in that request's own response.
+- An operator-set `GOFLAGS` replaces the server's `-mod=readonly`.
