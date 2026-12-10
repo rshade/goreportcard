@@ -1,9 +1,40 @@
 package check
 
 import (
+	"fmt"
+	"os"
+	"path/filepath"
 	"reflect"
+	"runtime"
+	"strings"
 	"testing"
+	"time"
 )
+
+func TestFindingParsers(t *testing.T) {
+	cases := []struct {
+		name   string
+		parse  func(string) (string, bool)
+		line   string
+		want   string
+		wantOK bool
+	}{
+		{"gofmt file name", gofmtFinding, "a.go", "a.go:1:1: file is not gofmted with -s", true},
+		{"gofmt syntax error", gofmtFinding, "a.go:3:1: expected declaration", "a.go:3:1: expected declaration", true},
+		{"gocyclo", cycloFinding, "16 check (*Server).Serve download/download.go:22:1", "download/download.go:22:1: cyclomatic complexity 16 of function (*Server).Serve is high (> 15)", true},
+		{"gocyclo summary", cycloFinding, "Average: 2.1", "", false},
+		{"vet package header", vetFinding, "# github.com/foo/bar", "", false},
+		{"vet finding", vetFinding, "a.go:10:2: fmt.Printf format %s has arg", "a.go:10:2: fmt.Printf format %s has arg", true},
+		{"vet type error", vetFinding, "vet: ./a.go:3:23: undefined: x", "./a.go:3:23: undefined: x", true},
+		{"continuation line", issueFinding, "\tgo get example.com/x", "\tgo get example.com/x", false},
+	}
+	for _, tt := range cases {
+		got, ok := tt.parse(tt.line)
+		if ok != tt.wantOK || (ok && got != tt.want) {
+			t.Errorf("%s: parse(%q) = %q, %v; want %q, %v", tt.name, tt.line, got, ok, tt.want, tt.wantOK)
+		}
+	}
+}
 
 func TestGoFiles(t *testing.T) {
 	files, skipped, err := GoFiles("testdata/testfiles/")
@@ -21,21 +52,41 @@ func TestGoFiles(t *testing.T) {
 	}
 }
 
-var goToolTests = []struct {
+// TestGoFilesFromModuleRoot grades "." as the CLI does by default. Skipped
+// directories must be left out without a leading "/" in the path.
+func TestGoFilesFromModuleRoot(t *testing.T) {
+	t.Chdir("testdata/testfiles")
+	files, _, err := GoFiles(".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"a.go", "b.go", "c.go", "d.go"}
+	if !reflect.DeepEqual(files, want) {
+		t.Errorf("GoFiles(\".\") = %v, want %v", files, want)
+	}
+}
+
+var runToolTests = []struct {
 	name      string
 	dir       string
 	filenames []string
-	tool      []string
+	tool      tool
 	percent   float64
 	failed    []FileSummary
-	wantErr   bool
 }{
-	{"go vet", "testdata/testfiles", []string{"testdata/testfiles/a.go", "testdata/testfiles/b.go", "testdata/testfiles/c.go"}, []string{"go", "vet"}, 1, []FileSummary{}, false},
+	{
+		"go vet",
+		"testdata/testfiles",
+		[]string{"testdata/testfiles/a.go", "testdata/testfiles/b.go", "testdata/testfiles/c.go", "testdata/testfiles/d.go"},
+		tool{name: "go vet", command: []string{"go", "vet"}, typeChecked: true, parse: vetFinding},
+		1,
+		[]FileSummary{},
+	},
 	{
 		"staticcheck",
 		"testdata/testfiles/",
 		[]string{"testdata/testfiles/a.go", "testdata/testfiles/b.go", "testdata/testfiles/c.go", "testdata/testfiles/d.go"},
-		[]string{"staticcheck", "./..."},
+		tool{name: "staticcheck", command: []string{"staticcheck", "-checks=all,-ST*"}, typeChecked: true},
 		0.75,
 		[]FileSummary{
 			{
@@ -45,21 +96,104 @@ var goToolTests = []struct {
 					{LineNumber: 10, ErrorString: " should use time.Until instead of t.Sub(time.Now()) (S1024)"}},
 			},
 		},
-		false,
 	},
 }
 
-func TestGoTool(t *testing.T) {
-	for _, tt := range goToolTests {
-		f, fs, err := GoTool(tt.dir, tt.filenames, tt.tool)
-		if err != nil && !tt.wantErr {
-			t.Fatal(err)
+func TestRunTool(t *testing.T) {
+	for _, tt := range runToolTests {
+		f, fs, err := runTool(tt.dir, tt.filenames, tt.tool)
+		if err != nil {
+			t.Fatalf("[%s] %v", tt.name, err)
 		}
 		if f != tt.percent {
-			t.Errorf("[%s] GoTool percent = %f, want %f", tt.name, f, tt.percent)
+			t.Errorf("[%s] runTool percent = %f, want %f", tt.name, f, tt.percent)
 		}
 		if !reflect.DeepEqual(fs, tt.failed) {
-			t.Errorf("[%s] GoTool failed = %#v, want %v", tt.name, fs, tt.failed)
+			t.Errorf("[%s] runTool failed = %#v, want %v", tt.name, fs, tt.failed)
+		}
+	}
+}
+
+// TestRunToolChunksFileLists puts the one unformatted file past the first
+// chunk, so it is only found if every chunk runs.
+func TestRunToolChunksFileLists(t *testing.T) {
+	dir := t.TempDir()
+	var filenames []string
+	for i := range fileChunk + 1 {
+		body := "package chunk\n"
+		if i == fileChunk {
+			body = "package   chunk\n"
+		}
+		path := filepath.Join(dir, fmt.Sprintf("f%03d.go", i))
+		if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		filenames = append(filenames, path)
+	}
+
+	pct, failed, err := runTool(dir, filenames, tool{name: "gofmt", command: []string{"gofmt", "-s", "-l"}, perFile: true, parse: gofmtFinding})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(failed) != 1 || filepath.Base(failed[0].Filename) != "f200.go" {
+		t.Fatalf("failed = %#v, want only f200.go", failed)
+	}
+	if want := float64(fileChunk) / float64(fileChunk+1); pct != want {
+		t.Errorf("percent = %v, want %v", pct, want)
+	}
+}
+
+// TestExecReturnsAfterTimeout runs a tool whose child outlives it and holds
+// its output open, as the compiler under go vet can. exec must return soon
+// after the timeout instead of waiting for the child.
+func TestExecReturnsAfterTimeout(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("needs sh")
+	}
+	defer func(timeout, delay time.Duration) { toolTimeout, waitDelay = timeout, delay }(toolTimeout, waitDelay)
+	toolTimeout, waitDelay = 100*time.Millisecond, 100*time.Millisecond
+
+	start := time.Now()
+	_, err := tool{name: "sleeper"}.exec("", []string{"sh", "-c", "sleep 30 & sleep 30"})
+	if err == nil || !strings.Contains(err.Error(), "timed out") {
+		t.Errorf("exec error = %v, want a timeout", err)
+	}
+	if elapsed := time.Since(start); elapsed > 10*time.Second {
+		t.Errorf("exec returned after %s, want about %s", elapsed, toolTimeout+waitDelay)
+	}
+}
+
+func TestRunToolSkipsLargeRepos(t *testing.T) {
+	pct, failed, err := runTool("", []string{"a.go", "b.go"}, tool{name: "absent", command: []string{"grc-no-such-tool"}, maxFiles: 1})
+	if err != nil || pct != 1 || len(failed) != 0 {
+		t.Errorf("runTool = %v, %v, %v; want 1, no findings, no error", pct, failed, err)
+	}
+}
+
+func TestScore(t *testing.T) {
+	dir := t.TempDir()
+	one := filepath.Join(dir, "one.go")
+	if err := os.WriteFile(one, []byte("package one\n\nvar x = 1\n\nvar y = 2\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	errs := func(n int) []FileSummary {
+		return []FileSummary{{Filename: one, Errors: make([]Error, n)}}
+	}
+
+	cases := []struct {
+		name      string
+		filenames []string
+		failed    []FileSummary
+		want      float64
+	}{
+		{"files pass or fail whole", []string{"a.go", "b.go", "c.go", "d.go"}, errs(1), 0.75},
+		{"one file scores by line", []string{one}, errs(1), 0.8},
+		{"more findings than lines", []string{one}, errs(9), 0},
+	}
+	for _, tt := range cases {
+		got, err := score(tt.filenames, tt.failed)
+		if err != nil || got != tt.want {
+			t.Errorf("%s: score = %v, %v; want %v", tt.name, got, err, tt.want)
 		}
 	}
 }

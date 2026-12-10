@@ -16,9 +16,15 @@ func (g Staticcheck) Weight() float64 {
 	return 0.15
 }
 
-// Percentage returns the percentage of .go files that pass
+// Percentage returns the percentage of .go files that pass staticcheck
 func (g Staticcheck) Percentage() (float64, []FileSummary, error) {
-	return GoTool(g.Dir, g.Filenames, []string{"gometalinter", "--deadline=180s", "--disable-all", "--enable=staticcheck"})
+	// Style checks (ST*) overlap with revive, so staticcheck covers bugs,
+	// simplifications, and unused code.
+	return runTool(g.Dir, g.Filenames, tool{
+		name:        "staticcheck",
+		command:     []string{"staticcheck", "-checks=all,-ST*"},
+		typeChecked: true,
+	})
 }
 
 // Description returns the description of Staticcheck

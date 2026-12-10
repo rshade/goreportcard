@@ -37,9 +37,14 @@ type ChecksResult struct {
 	DidError bool    `json:"did_error"`
 }
 
-// Run executes all checks on the given directory
-func Run(dir string, cli bool) (ChecksResult, error) {
-	filenames, skipped, err := GoFiles(dir)
+// Run executes all checks on the given directory. It does not modify dir:
+// findings in files GoFiles leaves out are dropped rather than hidden from
+// the tools.
+//
+// A check that returns an error is reported with its error and left out of
+// the average, so a tool that cannot run does not count as failing code.
+func Run(dir string) (ChecksResult, error) {
+	filenames, _, err := GoFiles(dir)
 	if err != nil {
 		return ChecksResult{}, fmt.Errorf("could not get filenames: %v", err)
 	}
@@ -47,25 +52,16 @@ func Run(dir string, cli bool) (ChecksResult, error) {
 		return ChecksResult{}, fmt.Errorf("no .go files found")
 	}
 
-	err = RenameFiles(skipped)
-	if err != nil {
-		log.Println("Could not rename files:", err)
-	}
-
-	if cli {
-		defer RevertFiles(skipped)
-	}
-
 	checks := []Check{
 		GoFmt{Dir: dir, Filenames: filenames},
 		GoVet{Dir: dir, Filenames: filenames},
-		// GoLint{Dir: dir, Filenames: filenames},
+		Revive{Dir: dir, Filenames: filenames},
 		GoCyclo{Dir: dir, Filenames: filenames},
 		License{Dir: dir, Filenames: []string{}},
 		Misspell{Dir: dir, Filenames: filenames},
 		IneffAssign{Dir: dir, Filenames: filenames},
-		// Staticcheck{Dir: dir, Filenames: filenames},
-		// ErrCheck{Dir: dir, Filenames: filenames}, // disable errcheck for now, too slow and not finalized
+		Staticcheck{Dir: dir, Filenames: filenames},
+		// ErrCheck stays off: it is slow on large modules and not part of the grade yet.
 	}
 
 	ch := make(chan Score)
@@ -98,14 +94,18 @@ func Run(dir string, cli bool) (ChecksResult, error) {
 	for i := 0; i < len(checks); i++ {
 		s := <-ch
 		resp.Checks = append(resp.Checks, s)
-		total += s.Percentage * s.Weight
-		totalWeight += s.Weight
 		for _, fs := range s.FileSummaries {
 			issues[fs.Filename] = true
 		}
 		if s.Error != "" {
 			resp.DidError = true
+			continue
 		}
+		total += s.Percentage * s.Weight
+		totalWeight += s.Weight
+	}
+	if totalWeight == 0 {
+		return ChecksResult{}, fmt.Errorf("no check could run on %s", dir)
 	}
 	total /= totalWeight
 

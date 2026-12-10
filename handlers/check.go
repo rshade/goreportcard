@@ -8,7 +8,7 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/dgraph-io/badger/v2"
+	"github.com/dgraph-io/badger/v4"
 	"github.com/gojp/goreportcard/download"
 )
 
@@ -55,6 +55,12 @@ func updateHighScores(txn *badger.Txn, resp checksResp, repo string) error {
 	// check if we need to update the high score list
 	if resp.Files < 100 {
 		// only repos with >= 100 files are considered for the high score list
+		return nil
+	}
+	if resp.DidError {
+		// The grade leaves out checks that could not run, so it must not
+		// rank. A listed repo keeps its last fully graded entry, so a
+		// transient failure cannot knock it off the list.
 		return nil
 	}
 

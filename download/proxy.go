@@ -9,6 +9,8 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+
+	"golang.org/x/mod/module"
 )
 
 const (
@@ -50,20 +52,9 @@ func (c *ProxyClient) ModuleName(path string) (string, error) {
 		return "", err
 	}
 
-	u := c.modURL(lowerPath, ver)
-	resp, err := http.Get(u)
+	b, err := c.goMod(lowerPath, ver)
 	if err != nil {
 		return "", err
-	}
-
-	defer resp.Body.Close()
-	b, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return "", err
-	}
-
-	if resp.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("could not get module name from %s", u)
 	}
 
 	sp := strings.Split(string(b), "\n")
@@ -77,6 +68,28 @@ func (c *ProxyClient) ModuleName(path string) (string, error) {
 	}
 
 	return mn[1], nil
+}
+
+// goMod returns the go.mod the proxy serves for a module version. For a
+// module without one, the proxy synthesizes a minimal go.mod.
+func (c *ProxyClient) goMod(module, version string) ([]byte, error) {
+	u := c.modURL(module, version)
+	resp, err := http.Get(u)
+	if err != nil {
+		return nil, err
+	}
+
+	defer resp.Body.Close()
+	b, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return nil, err
+	}
+
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("could not get go.mod from %s: status %d", u, resp.StatusCode)
+	}
+
+	return b, nil
 }
 
 // LatestVersion gets the latest module version from the proxy
@@ -106,11 +119,17 @@ func (c *ProxyClient) LatestVersion(path string) (string, error) {
 
 // ProxyDownload downloads a package from proxy.golang.org
 func (c *ProxyClient) ProxyDownload(path string) (string, error) {
+	if err := CheckModulePath(path); err != nil {
+		return "", err
+	}
 	lowerPath := strings.ToLower(path)
 
 	ver, err := c.LatestVersion(path)
 	if err != nil {
 		return "", err
+	}
+	if err := module.Check(path, ver); err != nil {
+		return "", fmt.Errorf("proxy returned an invalid version: %w", err)
 	}
 
 	resp, err := http.Get(c.zipURL(lowerPath, ver))
@@ -153,10 +172,32 @@ func (c *ProxyClient) ProxyDownload(path string) (string, error) {
 		return "", err
 	}
 
+	err = c.ensureGoMod(filepath.Join(reposDir, lowerPath+"@"+ver), lowerPath, ver)
+	if err != nil {
+		return "", err
+	}
+
 	// err = os.Rename(filepath.Join(reposDir, lowerPath+"@"+ver), filepath.Join(reposDir, lowerPath))
 	// if err != nil {
 	// 	return "", err
 	// }
 
 	return ver, nil
+}
+
+// ensureGoMod writes the proxy's go.mod into dir when the module zip has
+// none, as the go command does for such modules, so package-wide checks can
+// load the code.
+func (c *ProxyClient) ensureGoMod(dir, module, version string) error {
+	path := filepath.Join(dir, "go.mod")
+	if _, err := os.Stat(path); err == nil || !os.IsNotExist(err) {
+		return err
+	}
+
+	b, err := c.goMod(module, version)
+	if err != nil {
+		return err
+	}
+
+	return os.WriteFile(path, b, 0o644)
 }

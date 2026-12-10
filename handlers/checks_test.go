@@ -17,3 +17,14 @@ func TestDirName(t *testing.T) {
 		}
 	}
 }
+
+// TestNewChecksRespRejectsInvalidPaths checks that a path the proxy would
+// resolve with ".." is refused before any download, cache key, or directory
+// is built from it.
+func TestNewChecksRespRejectsInvalidPaths(t *testing.T) {
+	for _, repo := range []string{"evil.example/a/../../../../rsc.io/quote", "../x"} {
+		if _, err := newChecksResp(nil, repo, false); err == nil {
+			t.Errorf("newChecksResp(%q) succeeded, want an invalid module path error", repo)
+		}
+	}
+}

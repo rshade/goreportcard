@@ -11,7 +11,7 @@ import (
 	"regexp"
 	"time"
 
-	"github.com/dgraph-io/badger/v2"
+	"github.com/dgraph-io/badger/v4"
 	"github.com/gojp/goreportcard/handlers"
 
 	"github.com/prometheus/client_golang/prometheus"
@@ -113,13 +113,47 @@ func getEnv(name, def string) string {
 	return got
 }
 
+// untrustedGoEnv is the go command environment for grading downloaded
+// modules. Dependencies come only through the public module proxy, never
+// from a host a module's go.mod names, even one matching GOPRIVATE; the
+// settings file of `go env -w` is not read; no other toolchain is
+// downloaded; go.mod is never edited; and no C compiler runs on the code.
+var untrustedGoEnv = map[string]string{
+	"GOPROXY":     "https://proxy.golang.org",
+	"GONOPROXY":   "none",
+	"GOENV":       "off",
+	"GOTOOLCHAIN": "local",
+	"GOFLAGS":     "-mod=readonly",
+	"CGO_ENABLED": "0",
+}
+
+// setUntrustedGoEnv applies untrustedGoEnv to this process, and so to the
+// tools it runs, keeping any of the variables the operator already set. An
+// empty value counts as unset, as it does for the go command.
+func setUntrustedGoEnv() error {
+	for name, value := range untrustedGoEnv {
+		if os.Getenv(name) != "" {
+			log.Printf("Using %s from the environment", name)
+			continue
+		}
+		if err := os.Setenv(name, value); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func main() {
 	flag.Parse()
+	if err := setUntrustedGoEnv(); err != nil {
+		log.Fatal("ERROR: could not set the go environment: ", err)
+	}
 	if err := os.MkdirAll("_repos/src/github.com", 0755); err != nil && !os.IsExist(err) {
 		log.Fatal("ERROR: could not create repos dir: ", err)
 	}
 
-	db, err := badger.Open(badger.DefaultOptions(*databasePath).WithTruncate(true))
+	// Badger v4 truncates a torn value log on open. There is no WithTruncate option.
+	db, err := badger.Open(badger.DefaultOptions(*databasePath))
 	if err != nil {
 		log.Fatal("ERROR: could not open badger db: ", err)
 	}

@@ -1,16 +1,15 @@
-FROM golang:1.16.3-alpine
+FROM golang:1.27.5-alpine
 
-RUN apk add --update --no-cache git make \
-    && go get golang.org/x/tools/go/vcs
+RUN apk add --no-cache ca-certificates git unzip
 
-RUN apk add build-base
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN go mod download
+COPY . .
+RUN go install tool && go build -o /usr/local/bin/goreportcard .
 
-COPY . $GOPATH/src/github.com/gojp/goreportcard
-
-WORKDIR $GOPATH/src/github.com/gojp/goreportcard
-
-RUN ./scripts/make-install.sh
-
+WORKDIR /data
+ENV GRC_DATABASE_PATH=/data/db
 EXPOSE 8000
-
-CMD ["make", "start"]
+VOLUME ["/data"]
+CMD ["goreportcard"]
