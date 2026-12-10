@@ -105,10 +105,7 @@ func (t tool) exec(workDir string, args []string) ([]string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), toolTimeout)
 	defer cancel()
 
-	cmd := exec.CommandContext(ctx, args[0], args[1:]...)
-	cmd.Dir = workDir
-	cmd.WaitDelay = waitDelay
-	out, err := cmd.CombinedOutput()
+	out, err := command(ctx, workDir, args).CombinedOutput()
 	if ctx.Err() == context.DeadlineExceeded {
 		return nil, fmt.Errorf("%s timed out after %s", t.name, toolTimeout)
 	}
@@ -144,32 +141,34 @@ func (t tool) exec(workDir string, args []string) ([]string, error) {
 	return nil, fmt.Errorf("%s: %w", t.name, err)
 }
 
+// command runs args in dir, killed when ctx ends. It returns waitDelay after
+// that even if processes the tool started still hold its output open.
+func command(ctx context.Context, dir string, args []string) *exec.Cmd {
+	cmd := exec.CommandContext(ctx, args[0], args[1:]...)
+	cmd.Dir = dir
+	cmd.WaitDelay = waitDelay
+	return cmd
+}
+
 // inDir rewrites a finding printed by a tool that ran inside dir so its
 // filename matches the graded filenames, which start with dir. Tools print
-// paths relative to dir, or absolute ones, as ineffassign does.
+// paths relative to dir, or absolute ones, as ineffassign does. os/exec sets
+// the tool's PWD to the absolute dir, so the go command keeps the same,
+// possibly symlinked, prefix.
 func inDir(dir, finding string) string {
 	file, rest, _ := strings.Cut(finding, ":")
 	if !filepath.IsAbs(file) {
 		return filepath.Join(dir, file) + ":" + rest
 	}
-	rel, err := filepath.Rel(realPath(dir), realPath(file))
+	abs, err := filepath.Abs(dir)
+	if err != nil {
+		return finding
+	}
+	rel, err := filepath.Rel(abs, file)
 	if err != nil || !filepath.IsLocal(rel) {
 		return finding
 	}
 	return filepath.Join(dir, rel) + ":" + rest
-}
-
-// realPath returns the absolute path of p with symbolic links resolved, as
-// the go command reports it, or p itself when that fails.
-func realPath(p string) string {
-	abs, err := filepath.Abs(p)
-	if err != nil {
-		return p
-	}
-	if resolved, err := filepath.EvalSymlinks(abs); err == nil {
-		return resolved
-	}
-	return abs
 }
 
 // loadPackages reports why the packages under dir cannot be type-checked: a
@@ -188,10 +187,7 @@ func loadPackages(dir string) error {
 	defer cancel()
 
 	const format = `{{with .Error}}{{.}}{{"\n"}}{{end}}{{range .DepsErrors}}{{.}}{{"\n"}}{{end}}`
-	cmd := exec.CommandContext(ctx, "go", "list", "-e", "-test", "-export", "-f", format, "./...")
-	cmd.Dir = dir
-	cmd.WaitDelay = waitDelay
-	out, err := cmd.Output()
+	out, err := command(ctx, dir, []string{"go", "list", "-e", "-test", "-export", "-f", format, "./..."}).Output()
 	if err != nil {
 		var exitErr *exec.ExitError
 		if errors.As(err, &exitErr) && len(exitErr.Stderr) > 0 {

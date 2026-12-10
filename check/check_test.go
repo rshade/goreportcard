@@ -167,6 +167,33 @@ func TestIneffAssignFromRelativeDir(t *testing.T) {
 	}
 }
 
+// TestIneffAssignThroughSymlink grades a module reached through a symbolic
+// link. The go command reports the resolved path, the grader the linked one.
+func TestIneffAssignThroughSymlink(t *testing.T) {
+	root := t.TempDir()
+	writeFiles(t, filepath.Join(root, "real", "m"), map[string]string{
+		"go.mod": "module example.com/m\n\ngo 1.22\n",
+		"m.go":   "package m\n\n// Twice assigns x twice.\nfunc Twice() int {\n\tx := 1\n\tx = 2\n\treturn x\n}\n",
+	})
+	link := filepath.Join(root, "link")
+	if err := os.Symlink(filepath.Join(root, "real"), link); err != nil {
+		t.Skip("cannot create a symbolic link:", err)
+	}
+	t.Chdir(link)
+	files, _, err := GoFiles("m")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	pct, failed, err := IneffAssign{Dir: "m", Filenames: files}.Percentage()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if pct == 1 || len(failed) != 1 {
+		t.Errorf("ineffassign = %v%% with findings %+v, want the finding in m.go", pct*100, failed)
+	}
+}
+
 // TestReviveIgnoresModuleConfig checks that a revive.toml in the graded
 // module cannot switch revive's rules off.
 func TestReviveIgnoresModuleConfig(t *testing.T) {
