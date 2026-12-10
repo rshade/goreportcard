@@ -137,13 +137,31 @@ func (t tool) exec(workDir string, args []string) ([]string, error) {
 }
 
 // inDir rewrites a finding printed by a tool that ran inside dir so its
-// filename matches the graded filenames.
+// filename matches the graded filenames, which start with dir. Tools print
+// paths relative to dir, or absolute ones, as ineffassign does.
 func inDir(dir, finding string) string {
 	file, rest, _ := strings.Cut(finding, ":")
-	if filepath.IsAbs(file) {
+	if !filepath.IsAbs(file) {
+		return filepath.Join(dir, file) + ":" + rest
+	}
+	rel, err := filepath.Rel(realPath(dir), realPath(file))
+	if err != nil || !filepath.IsLocal(rel) {
 		return finding
 	}
-	return filepath.Join(dir, file) + ":" + rest
+	return filepath.Join(dir, rel) + ":" + rest
+}
+
+// realPath returns the absolute path of p with symbolic links resolved, as
+// the go command reports it, or p itself when that fails.
+func realPath(p string) string {
+	abs, err := filepath.Abs(p)
+	if err != nil {
+		return p
+	}
+	if resolved, err := filepath.EvalSymlinks(abs); err == nil {
+		return resolved
+	}
+	return abs
 }
 
 // loadPackages reports why the packages under dir cannot be loaded, such as

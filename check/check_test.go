@@ -122,6 +122,30 @@ func TestRunWhenPackagesDoNotLoad(t *testing.T) {
 	}
 }
 
+// TestIneffAssignFromRelativeDir grades a module by a relative path, as the
+// CLI and the server do. ineffassign prints absolute paths, which must still
+// match the graded filenames.
+func TestIneffAssignFromRelativeDir(t *testing.T) {
+	parent := t.TempDir()
+	writeFiles(t, filepath.Join(parent, "m"), map[string]string{
+		"go.mod": "module example.com/m\n\ngo 1.22\n",
+		"m.go":   "package m\n\n// Twice assigns x twice.\nfunc Twice() int {\n\tx := 1\n\tx = 2\n\treturn x\n}\n",
+	})
+	t.Chdir(parent)
+	files, _, err := GoFiles("m")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	pct, failed, err := IneffAssign{Dir: "m", Filenames: files}.Percentage()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if pct == 1 || len(failed) != 1 {
+		t.Errorf("ineffassign = %v%% with findings %+v, want the finding in m.go", pct*100, failed)
+	}
+}
+
 func writeFiles(t *testing.T, dir string, files map[string]string) {
 	t.Helper()
 	for name, body := range files {
