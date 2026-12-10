@@ -23,3 +23,28 @@ func TestClean(t *testing.T) {
 		}
 	}
 }
+
+func TestCheckModulePath(t *testing.T) {
+	cases := []struct {
+		path  string
+		valid bool
+	}{
+		{"github.com/foo/bar", true},
+		{"github.com/Foo/Bar", true},
+		{"gopkg.in/yaml.v3", true},
+		{"rsc.io/quote/v3", true},
+		// The proxy resolves these to rsc.io/quote, but joined to reposDir
+		// they name a directory outside it.
+		{"evil.example/a/../../../../rsc.io/quote", false},
+		{"github.com/foo/../../rsc.io/quote", false},
+		{"../rsc.io/quote", false},
+		{"/etc/passwd", false},
+		{"github.com/foo/bar/", false},
+		{"", false},
+	}
+	for _, tt := range cases {
+		if err := CheckModulePath(tt.path); (err == nil) != tt.valid {
+			t.Errorf("CheckModulePath(%q) = %v, want valid %v", tt.path, err, tt.valid)
+		}
+	}
+}

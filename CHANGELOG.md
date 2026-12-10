@@ -26,6 +26,7 @@ All notable changes to this project are documented in this file. The format is b
 ### Security
 
 - The server runs the go command with `GOPROXY=https://proxy.golang.org`, `GONOPROXY=none`, `GOENV=off`, `GOTOOLCHAIN=local`, `GOFLAGS=-mod=readonly`, and `CGO_ENABLED=0` unless they are already set to a non-empty value. A graded module can no longer make the server fetch a dependency from a host its `go.mod` names, such as an internal address or one matching `GOPRIVATE` in the operator's `go env -w` settings, download another Go toolchain, or run the C compiler.
+- The server rejects a `repo` that is not a valid module path. The module proxy resolves `../` in a path, so a path such as `evil.example/a/../../../../rsc.io/quote` downloaded a real module while naming a directory outside `_repos`, which grading wrote to, graded, and deleted if it existed. Such paths also got their own cache and high-score entries.
 - A grade with an errored check does not change the high-score list: it is not added, and a listed repo keeps its last fully graded entry. Otherwise a module could skip the type-checking checks by failing to load and rank on the remaining ones, and a transient failure could knock a listed repo off.
 
 ### Removed

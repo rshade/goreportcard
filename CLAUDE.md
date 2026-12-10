@@ -16,6 +16,8 @@ Tools marked `typeChecked` run only when `go list -e -test -export ./...` loads 
 
 The server writes the proxy's `go.mod` into a downloaded module that has none (`download.ensureGoMod`). `main.setUntrustedGoEnv` sets `GOPROXY` without `direct`, `GONOPROXY=none`, `GOENV=off`, `GOTOOLCHAIN=local`, `GOFLAGS=-mod=readonly`, and `CGO_ENABLED=0` for the server only, unless already set to a non-empty value (the go command treats empty as unset). With `direct`, or with a module path matching `GOPRIVATE`, including one from the `go env -w` file, a graded `go.mod` makes the server fetch from the host it names. The load gate's `-export` compiles the graded code, so cgo would run the C compiler on it, and a C `#include` of a server file can print that file in an error shown on the report. The CLI keeps the user's environment because it grades their own, possibly private, code.
 
+Every `repo` from a request must pass `download.CheckModulePath` before it reaches the cache or the filesystem (`newChecksResp`, `ProxyDownload`). The proxy resolves `../` in a path and clamps at its root, while `filepath.Join` resolves it from `_repos/src`, so `evil.example/a/../../../../rsc.io/quote` downloads `rsc.io/quote` and names a directory outside `_repos`, which grading then reads and deletes.
+
 Errored grades leave the high-score list untouched (`updateHighScores`): not added, and a listed repo keeps its last full grade. Since errored checks leave the average, failing to load would otherwise raise a grade; removing entries on error would let a transient failure delist a repo. Never log the values of `GOPROXY` and similar variables: they can carry credentials.
 
 Tools are declared in the `tool` block of `go.mod`. `make install` runs `go install tool`, which installs into `go env GOBIN` (under mise, the pinned Go's `bin` directory, not `$GOPATH/bin`). Grading runs whatever is first on `PATH`; a stale copy built with an older Go fails with "export data version" errors. `gofmt` and `go vet` come from the Go toolchain.
@@ -38,6 +40,5 @@ Not fixed yet; check before relying on the behavior.
 - ineffassign is skipped on modules with more than 100 graded files and scores 100%, the same size at which the high-score list starts.
 - A timed-out tool's own process is killed, but the processes it started keep running; `WaitDelay` only stops the grade from waiting for them. Killing the process group needs per-platform code.
 - `handlers/checks.go` registers the cleanup of the extracted module after the `check.Run` error return, so a failed grade leaves its files in `_repos/src`.
-- `/checks` does not normalize `repo`. When `ModuleName` fails, a `../` variant of a path gets its own cache key and high-score entry.
 - Templates use `text/template`, which escapes nothing. The request `Host` reaches `report.html` only after `net/http` rejects hosts containing `"` or `<`, and only in that request's own response.
 - An operator-set `GOFLAGS` replaces the server's `-mod=readonly`.

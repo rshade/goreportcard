@@ -1,8 +1,26 @@
+// Package download fetches modules from the Go module proxy.
 package download
 
 import (
+	"fmt"
 	"strings"
+
+	"golang.org/x/mod/module"
 )
+
+// CheckModulePath returns an error unless path is a valid module path, which
+// is safe to use as a directory under reposDir. The module proxy resolves
+// "../" in a path while the filesystem resolves it from reposDir, so a path
+// with ".." could download one module and name a directory outside reposDir.
+func CheckModulePath(path string) error {
+	if strings.Contains(path, "..") {
+		return fmt.Errorf("invalid module path %q: contains \"..\"", path)
+	}
+	if err := module.CheckPath(path); err != nil {
+		return fmt.Errorf("invalid module path: %w", err)
+	}
+	return nil
+}
 
 // Clean trims any URL parts, like the scheme or username, that might be present
 // in a user-submitted URL

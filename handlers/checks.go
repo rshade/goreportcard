@@ -81,6 +81,9 @@ type checksResp struct {
 }
 
 func newChecksResp(db *badger.DB, repo string, forceRefresh bool) (checksResp, error) {
+	if err := download.CheckModulePath(repo); err != nil {
+		return checksResp{}, err
+	}
 	if !forceRefresh {
 		resp, err := getFromCache(db, repo)
 		if err != nil {

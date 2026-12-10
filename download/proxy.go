@@ -9,6 +9,8 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+
+	"golang.org/x/mod/module"
 )
 
 const (
@@ -117,11 +119,17 @@ func (c *ProxyClient) LatestVersion(path string) (string, error) {
 
 // ProxyDownload downloads a package from proxy.golang.org
 func (c *ProxyClient) ProxyDownload(path string) (string, error) {
+	if err := CheckModulePath(path); err != nil {
+		return "", err
+	}
 	lowerPath := strings.ToLower(path)
 
 	ver, err := c.LatestVersion(path)
 	if err != nil {
 		return "", err
+	}
+	if err := module.Check(path, ver); err != nil {
+		return "", fmt.Errorf("proxy returned an invalid version: %w", err)
 	}
 
 	resp, err := http.Get(c.zipURL(lowerPath, ver))
