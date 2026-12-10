@@ -5,7 +5,10 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
+	"strings"
 	"testing"
+	"time"
 )
 
 func TestFindingParsers(t *testing.T) {
@@ -137,6 +140,26 @@ func TestRunToolChunksFileLists(t *testing.T) {
 	}
 	if want := float64(fileChunk) / float64(fileChunk+1); pct != want {
 		t.Errorf("percent = %v, want %v", pct, want)
+	}
+}
+
+// TestExecReturnsAfterTimeout runs a tool whose child outlives it and holds
+// its output open, as the compiler under go vet can. exec must return soon
+// after the timeout instead of waiting for the child.
+func TestExecReturnsAfterTimeout(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("needs sh")
+	}
+	defer func(timeout, delay time.Duration) { toolTimeout, waitDelay = timeout, delay }(toolTimeout, waitDelay)
+	toolTimeout, waitDelay = 100*time.Millisecond, 100*time.Millisecond
+
+	start := time.Now()
+	_, err := tool{name: "sleeper"}.exec("", []string{"sh", "-c", "sleep 30 & sleep 30"})
+	if err == nil || !strings.Contains(err.Error(), "timed out") {
+		t.Errorf("exec error = %v, want a timeout", err)
+	}
+	if elapsed := time.Since(start); elapsed > 10*time.Second {
+		t.Errorf("exec returned after %s, want about %s", elapsed, toolTimeout+waitDelay)
 	}
 }
 

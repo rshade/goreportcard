@@ -15,11 +15,18 @@ import (
 	"time"
 )
 
-const (
+// fileChunk bounds the file arguments per run so a large repository does not
+// exceed the operating system argument limit.
+const fileChunk = 200
+
+// Variables for tests.
+var (
+	// toolTimeout bounds each run of a tool.
 	toolTimeout = 3 * time.Minute
-	// fileChunk bounds the file arguments per run so a large repository does
-	// not exceed the operating system argument limit.
-	fileChunk = 200
+	// waitDelay bounds the wait for output after a timeout kills a tool. Its
+	// children, such as the compiler under go vet, are not killed and can
+	// hold the output open.
+	waitDelay = 5 * time.Second
 )
 
 // issueLine matches "file:line:col:" with any message after the third colon.
@@ -100,6 +107,7 @@ func (t tool) exec(workDir string, args []string) ([]string, error) {
 
 	cmd := exec.CommandContext(ctx, args[0], args[1:]...)
 	cmd.Dir = workDir
+	cmd.WaitDelay = waitDelay
 	out, err := cmd.CombinedOutput()
 	if ctx.Err() == context.DeadlineExceeded {
 		return nil, fmt.Errorf("%s timed out after %s", t.name, toolTimeout)
@@ -182,6 +190,7 @@ func loadPackages(dir string) error {
 	const format = `{{with .Error}}{{.}}{{"\n"}}{{end}}{{range .DepsErrors}}{{.}}{{"\n"}}{{end}}`
 	cmd := exec.CommandContext(ctx, "go", "list", "-e", "-test", "-export", "-f", format, "./...")
 	cmd.Dir = dir
+	cmd.WaitDelay = waitDelay
 	out, err := cmd.Output()
 	if err != nil {
 		var exitErr *exec.ExitError
