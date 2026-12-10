@@ -9,7 +9,7 @@ import (
 	"strings"
 
 	"github.com/dgraph-io/badger/v4"
-	"github.com/gojp/goreportcard/download"
+	"github.com/rshade/goreportcard/download"
 )
 
 const (

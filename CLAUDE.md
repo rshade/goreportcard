@@ -1,6 +1,6 @@
 # Go Report Card
 
-Self-hosted report card for Go modules. The public site shut down on July 1, 2026. This tree targets Go 1.27.5.
+Self-hosted report card for Go modules, maintained as the `github.com/rshade/goreportcard` module after the upstream `gojp/goreportcard` was archived. The public site shut down on July 1, 2026. This tree targets Go 1.27.5.
 
 `mise.toml` pins Go. The `go` line in `go.mod` must stay equal to it. CI installs that pin with `jdx/mise-action` and fails if the two differ. `renovate.json` groups updates to the mise pin, the `go` directive, and `golang` in the Dockerfile. Renovate's built-in mise manager reads `mise.toml`; the `go` directive needs the opt-in `rangeStrategy: bump` rule, because Renovate does not bump it by default.
 
@@ -28,7 +28,7 @@ staticcheck runs with `-checks=all,-ST*` so its style checks are not counted twi
 
 ## Runtime
 
-The server listens on `:8000`. `GRC_DATABASE_PATH` is the Badger v4 directory (default `/usr/local/badger`); `tools/db` reads it too, or `-db`. v2 data is not readable. Downloads come from the module proxy and are unzipped under `_repos/src`.
+The server listens on `:8000`. Badge and report links use the request host unless `-domain` is set. Analytics load only when `-google_analytics_key` is set; handlers pass the flag's value, not the pointer, so the templates' `[[ if ]]` works. `GRC_DATABASE_PATH` is the Badger v4 directory (default `/usr/local/badger`); `tools/db` reads it too, or `-db`. v2 data is not readable. Downloads come from the module proxy and are unzipped under `_repos/src`.
 
 `make lint` is gofmt, `go vet`, staticcheck, and misspell. `make test` is `go test ./...`.
 

@@ -1,4 +1,4 @@
-module github.com/gojp/goreportcard
+module github.com/rshade/goreportcard
 
 go 1.27.5
 

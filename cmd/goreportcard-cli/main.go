@@ -8,7 +8,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/gojp/goreportcard/check"
+	"github.com/rshade/goreportcard/check"
 )
 
 var (

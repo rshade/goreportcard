@@ -27,7 +27,9 @@ The cache is Badger v4. A database written by Badger v2 cannot be opened. Point 
 GRC_DATABASE_PATH=./db make start
 ```
 
-The process listens on `:8000`. Open `http://localhost:8000`. The server runs the go command on untrusted modules, so it sets `GOPROXY=https://proxy.golang.org` (no `direct`), `GONOPROXY=none`, `GOENV=off` (the `go env -w` settings file is not read), `GOTOOLCHAIN=local`, `GOFLAGS=-mod=readonly`, and `CGO_ENABLED=0` unless those are already set. An operator-set `GOFLAGS` replaces `-mod=readonly`. Run it in a container or another sandbox: grading reads files that `replace` directives in a graded `go.mod` point to.
+The process listens on `:8000`. Open `http://localhost:8000`. Badge and report links use the host of each request; behind a proxy, set `-domain` to the public domain, which is served over https. Google Analytics is off unless `-google_analytics_key` is set.
+
+The server runs the go command on untrusted modules, so it sets `GOPROXY=https://proxy.golang.org` (no `direct`), `GONOPROXY=none`, `GOENV=off` (the `go env -w` settings file is not read), `GOTOOLCHAIN=local`, `GOFLAGS=-mod=readonly`, and `CGO_ENABLED=0` unless those are already set. An operator-set `GOFLAGS` replaces `-mod=readonly`. Run it in a container or another sandbox: grading reads files that `replace` directives in a graded `go.mod` point to.
 
 The Docker image is `golang:1.27.5-alpine`. It listens on port 8000 and stores the database and downloaded modules under `/data`.
 
@@ -43,16 +45,18 @@ go install ./cmd/goreportcard-cli
 goreportcard-cli
 ```
 
+The CLI also installs by module path, `go install github.com/rshade/goreportcard/cmd/goreportcard-cli@latest`. The grader tools still come from `make install` in a clone.
+
 ```text
-Grade ........... A+ 97.0%
-Files ................. 39
-Issues ................ 13
+Grade ........... A+ 97.7%
+Files ................. 43
+Issues ................ 11
 gofmt ............... 100%
 go_vet .............. 100%
 staticcheck ......... 100%
 gocyclo ............. 100%
 ineffassign ......... 100%
-revive ............... 66%
+revive ............... 74%
 license ............. 100%
 misspell ............ 100%
 ```
