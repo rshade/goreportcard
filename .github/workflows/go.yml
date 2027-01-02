@@ -7,10 +7,10 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-    - uses: actions/checkout@v7
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
     - name: Install Go from mise.toml
-      uses: jdx/mise-action@v5
+      uses: jdx/mise-action@bc30249b41c81d3b2b854c6d75811b645312ae9f # v5
 
     - name: Check the Go pin matches go.mod
       run: |
